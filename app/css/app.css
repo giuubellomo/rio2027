@@ -533,7 +533,7 @@ a.cerrar { color: var(--tinta); }
   position: relative; z-index: 0; /* los paneles de Leaflet quedan adentro, debajo de la barra y las hojas */
   height: 52vh; height: 52dvh; min-height: 300px;
   border: var(--borde); border-radius: var(--radio-tarjeta); overflow: hidden;
-  background: #EAE6DC; font-family: var(--texto);
+  background: #F8F4F0; font-family: var(--texto);
 }
 .mapa-caja.chico { margin: 0; }
 .mapa-caja.chico .mapa { height: 300px; min-height: 0; }
@@ -542,13 +542,11 @@ a.cerrar { color: var(--tinta); }
   text-align: center; font-size: 14px; font-weight: 700;
 }
 .mapa-boton {
-  position: absolute; z-index: 1; left: 12px; bottom: 12px;
+  position: absolute; z-index: 1; left: 12px; bottom: 34px; /* arriba del logo de Google */
   width: 48px; height: 48px; border: var(--borde); border-radius: 50%;
   background: var(--blanco); color: var(--tinta);
   display: inline-flex; align-items: center; justify-content: center;
 }
-/* Mapa más limpio: el fondo en tonos apagados, así resaltan los puntos y el recorrido (que van en otra capa). */
-.mapa .leaflet-tile-pane { filter: saturate(0.25) brightness(1.06) contrast(0.92); }
 .mapa .leaflet-control-zoom { border: 2px solid var(--tinta); border-radius: 16px; overflow: hidden; }
 .mapa .leaflet-control-zoom a { width: 40px; height: 40px; line-height: 38px; color: var(--tinta); font-size: 20px; }
 .mapa .leaflet-control-attribution { font-size: 10px; border-top-left-radius: 8px; }

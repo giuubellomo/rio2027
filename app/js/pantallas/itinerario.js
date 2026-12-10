@@ -3,7 +3,7 @@ import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { guardar, borrar, nuevoId, db } from '../db.js';
 import { Avatar, BotonAgregar, BotonBorrar, CampoDuracion, Flecha, Hoja, TituloPestanas, useLive, usePedidoAgregar, usePersonas, useViaje } from '../ui.js';
 import { diasDelViaje, fechaLarga, horario, hoyISO, partesDia, porFechaHora } from '../util.js';
-import { CampoUbicacion, linkAlLugar, tieneUbicacion } from '../lugares.js';
+import { CampoUbicacion, linkDelCelu, tieneUbicacion } from '../lugares.js';
 
 export const CATEGORIAS = {
   Playa: 'var(--celeste)',
@@ -101,7 +101,7 @@ function apodoDia(dias, dia) {
 }
 
 function TarjetaEvento({ e, personas, alEditar }) {
-  const maps = linkAlLugar(e);
+  const maps = linkDelCelu(e);
   const color = CATEGORIAS[e.categoria] || CATEGORIAS.Otro;
   const quien = quienesVan(e, personas);
   return html`<article class=${'tarjeta evento' + (color === CATEGORIAS.Otro ? ' borde' : '')} style=${'background:' + color}>

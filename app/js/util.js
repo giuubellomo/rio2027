@@ -76,13 +76,6 @@ export function porFechaHora(a, b) {
   return (a.fecha || '9999').localeCompare(b.fecha || '9999') || (a.hora || '99').localeCompare(b.hora || '99');
 }
 
-/** Link a Maps: el que cargaron o, si no hay, una búsqueda por el lugar. */
-export function linkMaps(lugar, url) {
-  if (url) return url;
-  if (lugar) return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lugar);
-  return null;
-}
-
 // Duración (opcional) en minutos: actividades, ideas, vuelos y traslados.
 export const DURACIONES = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480, 720];
 

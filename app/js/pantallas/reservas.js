@@ -1,8 +1,9 @@
 // Reservas: vuelos, alojamiento y traslados (RF-17 a RF-20).
 import { html, useState } from '../vendor/preact-htm.js';
 import { guardar, borrar, nuevoId, db } from '../db.js';
-import { BotonAgregar, BotonBorrar, CampoDuracion, Flecha, Hoja, TituloPestanas, useLive, usePedidoAgregar } from '../ui.js';
-import { ahora, diasEntre, fechaLarga, horario, linkMaps, porFechaHora } from '../util.js';
+import { BotonAgregar, BotonBorrar, BotonesMapas, CampoDuracion, Hoja, TituloPestanas, useLive, usePedidoAgregar } from '../ui.js';
+import { ahora, diasEntre, fechaLarga, horario, porFechaHora } from '../util.js';
+import { linkAlLugar, linkApple } from '../lugares.js';
 
 export const TIPOS_RESERVA = {
   vuelo: { nombre: 'Vuelo', color: 'var(--lila)', obligatorios: ['fecha', 'hora', 'codigo'], ejemplo: 'MVD → GIG' },
@@ -67,7 +68,7 @@ export function Reservas() {
 function TarjetaReserva({ r, proxima, alEditar }) {
   const tipo = TIPOS_RESERVA[r.tipo] || TIPOS_RESERVA.vuelo;
   const faltan = faltanDatos(r);
-  const maps = linkMaps(r.direccion);
+  const conDireccion = r.direccion ? { lugar: r.direccion } : null;
   const alojamiento = r.tipo === 'alojamiento';
   const cuando = alojamiento
     ? [r.fecha && 'Check-in ' + fechaLarga(r.fecha), r.hora].filter(Boolean).join(' · ')
@@ -90,7 +91,7 @@ function TarjetaReserva({ r, proxima, alEditar }) {
       ${r.direccion && html`<p class="sub-tarjeta">${r.direccion}</p>`}
     </div>
     ${r.codigo && html`<${CajaCodigo} codigo=${r.codigo} />`}
-    ${maps && html`<a class="boton-borde grande" href=${maps} target="_blank" rel="noopener">Abrir en Maps <${Flecha} /></a>`}
+    ${conDireccion && html`<div class="acciones"><${BotonesMapas} google=${linkAlLugar(conDireccion)} apple=${linkApple(conDireccion)} /></div>`}
     ${faltan.length > 0
       ? html`<button type="button" class="boton chico" onClick=${alEditar}>Completar ${faltan.map((c) => NOMBRE_CAMPO[c]).join(', ')}</button>`
       : html`<button type="button" class="boton-borde" style="align-self:flex-start" onClick=${alEditar}>Editar</button>`}

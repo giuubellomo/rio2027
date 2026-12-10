@@ -1,6 +1,7 @@
-// Ubicaciones: buscar lugares por nombre y el mapa base (Leaflet).
+// Ubicaciones: buscar lugares por nombre y el mapa base (Leaflet con el mapa de Google abajo).
 // Lo usan el Mapa (pantallas/mapa.js) y los formularios de Ideas e Itinerario.
 import { html, useState, useEffect, useRef } from './vendor/preact-htm.js';
+import { CLAVE_GOOGLE_MAPS } from './config.js';
 
 export const RIO = [-22.95, -43.2];
 // Zona del viaje (Río a Búzios): la búsqueda prefiere lugares de acá.
@@ -51,30 +52,71 @@ export function linkAlLugar(p) {
   return null;
 }
 
+/** El mismo lugar en Mapas de Apple (en el iPhone abre la app). */
+export function linkApple(p) {
+  const nombre = p.lugar || p.titulo || '';
+  if (tieneUbicacion(p)) return `https://maps.apple.com/?ll=${p.lat},${p.lng}&q=${encodeURIComponent(nombre || 'Lugar')}`;
+  if (p.lugar) return 'https://maps.apple.com/?q=' + encodeURIComponent(p.lugar);
+  return null;
+}
+
 /** Cómo llegar desde donde estás, con el punto exacto. */
 export const linkComoLlegar = (p) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
+export const linkComoLlegarApple = (p) => `https://maps.apple.com/?daddr=${p.lat},${p.lng}`;
+
+/** En iPhone y iPad se prefiere Mapas de Apple; en el resto, Google Maps. */
+export const esApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const linkComoLlegarDelCelu = (p) => (esApple ? linkComoLlegarApple(p) : linkComoLlegar(p));
+export const linkDelCelu = (p) => (esApple ? linkApple(p) : linkAlLugar(p));
 
 // ───────── Mapa base ─────────
 
 let cargando = null;
 
-/** Leaflet se carga recién cuando hace falta un mapa (queda guardado para usar sin señal). */
-export function cargarLeaflet() {
-  if (window.L) return Promise.resolve(window.L);
-  cargando ||= new Promise((ok, mal) => {
-    const css = document.createElement('link');
-    css.rel = 'stylesheet';
-    css.href = 'css/leaflet.css';
-    document.head.append(css);
+function cargarScript(src) {
+  return new Promise((ok, mal) => {
     const js = document.createElement('script');
-    js.src = 'js/vendor/leaflet.js';
-    js.onload = () => ok(window.L);
+    js.src = src;
+    js.async = true;
+    js.onload = ok;
     js.onerror = () => {
-      cargando = null;
       js.remove();
-      mal(new Error('No cargó Leaflet'));
+      mal(new Error('No cargó ' + src));
     };
     document.head.append(js);
+  });
+}
+
+/** Google Maps: se pide recién cuando hace falta un mapa (necesita señal). */
+function cargarGoogle() {
+  if (window.google?.maps?.Map) return Promise.resolve();
+  return new Promise((ok, mal) => {
+    window.__googleListo = () => ok();
+    const p = new URLSearchParams({ key: CLAVE_GOOGLE_MAPS, language: 'es', region: 'BR', loading: 'async', callback: '__googleListo' });
+    cargarScript('https://maps.googleapis.com/maps/api/js?' + p).catch(mal);
+  });
+}
+
+/**
+ * Leaflet (pines, recorridos, toques) con el mapa de Google abajo (plugin GoogleMutant).
+ * Leaflet queda guardado en el celular; el mapa de Google necesita señal.
+ */
+export function cargarLeaflet() {
+  if (window.L?.gridLayer?.googleMutant && window.google?.maps?.Map) return Promise.resolve(window.L);
+  cargando ||= (async () => {
+    if (!document.querySelector('link[href="css/leaflet.css"]')) {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'css/leaflet.css';
+      document.head.append(css);
+    }
+    if (!window.L) await cargarScript('js/vendor/leaflet.js');
+    await cargarGoogle();
+    if (!window.L.gridLayer.googleMutant) await cargarScript('js/vendor/leaflet-googlemutant.js');
+    return window.L;
+  })().catch((e) => {
+    cargando = null;
+    throw e;
   });
   return cargando;
 }
@@ -102,14 +144,10 @@ export function MapaBase({ alListo, clase = '', children }) {
     let mapa;
     cargarLeaflet().then((L) => {
       if (!vivo || !caja.current) return;
-      mapa = L.map(caja.current, { zoomControl: false, attributionControl: true }).setView(RIO, 11);
+      mapa = L.map(caja.current, { zoomControl: false, attributionControl: false, maxZoom: 20 }).setView(RIO, 11);
       L.control.zoom({ position: 'topright', zoomInTitle: 'Acercar', zoomOutTitle: 'Alejar' }).addTo(mapa);
-      mapa.attributionControl.setPrefix(false);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        crossOrigin: 'anonymous', // así el service worker puede guardar las partes del mapa ya vistas
-        attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
-      }).addTo(mapa);
+      // El mapa de Google va abajo; los pines y recorridos los dibuja Leaflet encima.
+      L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 20 }).addTo(mapa);
       // Si el contenedor cambió de tamaño mientras cargaba, que lo recalcule.
       setTimeout(() => vivo && mapa.invalidateSize(), 0);
       alListo(mapa, L);

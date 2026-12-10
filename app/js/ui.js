@@ -74,6 +74,16 @@ export function Flecha() {
   </span>`;
 }
 
+/** Dos botones para abrir el lugar en Google Maps o en Mapas de Apple (primero el del celular). */
+export function BotonesMapas({ google, apple }) {
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const b = [
+    google && html`<a class="boton-borde grande" href=${google} target="_blank" rel="noopener">Google Maps <${Flecha} /></a>`,
+    apple && html`<a class="boton-borde grande" href=${apple} target="_blank" rel="noopener">Mapas de Apple <${Flecha} /></a>`,
+  ];
+  return iphone ? b.reverse() : b;
+}
+
 /** Píldora de sincronización: Al día · Pendientes · Sin señal (RF-11). Tocarla sincroniza. */
 export function PildoraSync() {
   const s = useSync();

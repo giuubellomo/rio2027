@@ -1,9 +1,9 @@
 // Mapa: los Guardados de Ideas y las actividades del Itinerario, con filtros por categoría y por día.
 // Se entra desde Inicio, desde un día del Itinerario (#/mapa/2027-01-20) o desde una idea (#/mapa/<id>).
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { Flecha, TituloPestanas, useViaje } from '../ui.js';
+import { BotonesMapas, Flecha, TituloPestanas, useViaje } from '../ui.js';
 import { diasDelViaje, hoyISO, horario, partesDia } from '../util.js';
-import { MapaBase, RIO, iconoPin, linkAlLugar, linkComoLlegar, tieneUbicacion } from '../lugares.js';
+import { MapaBase, RIO, iconoPin, linkComoLlegar, linkComoLlegarApple, linkComoLlegarDelCelu, tieneUbicacion } from '../lugares.js';
 import { CATEGORIAS, useEventos } from './itinerario.js';
 import { useCategorias, useIdeas } from './ideas.js';
 
@@ -259,7 +259,7 @@ export function Mapa({ sub }) {
               <span class="sub">${[p.etiqueta, p.lugar, p.km != null && textoDistancia(p.km)].filter(Boolean).join(' · ')}</span>
             </span>
           </button>
-          <a class="flecha-link" href=${linkComoLlegar(p)} target="_blank" rel="noopener" aria-label=${'Cómo llegar a ' + p.titulo}><${Flecha} /></a>
+          <a class="flecha-link" href=${linkComoLlegarDelCelu(p)} target="_blank" rel="noopener" aria-label=${'Cómo llegar a ' + p.titulo}><${Flecha} /></a>
         </div>`)}
 
       ${puntos.length === 0 && html`
@@ -295,9 +295,8 @@ function TarjetaPunto({ p }) {
       ${p.lugar && html`<p class="sub-tarjeta">${p.lugar}</p>`}
     </div>
     <div class="acciones">
-      <a class="boton chico" href=${linkComoLlegar(p)} target="_blank" rel="noopener">Cómo llegar</a>
+      <${BotonesMapas} google=${linkComoLlegar(p)} apple=${linkComoLlegarApple(p)} />
       ${p.url && html`<a class="boton-borde" href=${p.url} target="_blank" rel="noopener">Ver ${fuente}</a>`}
-      ${p.mapsUrl && html`<a class="boton-borde" href=${linkAlLugar(p)} target="_blank" rel="noopener">Abrir en Maps</a>`}
       <a class="boton-borde" href=${p.href}>${p.tipo === 'idea' ? 'Ver idea' : 'Ver el día'}</a>
     </div>
   </section>`;
