@@ -1,4 +1,4 @@
-// Inicio: cuenta regresiva (RF-07), palabra del día (RF-08), pendientes (RF-09), modo "durante el viaje" (RF-10) y accesos a Qué llevar, Reservas y Fotos.
+// Inicio: cuenta regresiva (RF-07), frase del día (RF-08), pendientes (RF-09), modo "durante el viaje" (RF-10) y accesos a Qué llevar, Reservas y Fotos.
 import { html } from '../vendor/preact-htm.js';
 import { Avatar, Estrella, Flecha, PildoraSync, usePersonas, useSesion, useViaje, useYo } from '../ui.js';
 import { ahora, fechaLarga, horario, hoyISO, momentoDelViaje } from '../util.js';
@@ -9,7 +9,7 @@ import { tieneUbicacion } from '../lugares.js';
 import { misDeudas, useCuentas } from './gastos.js';
 import { enPesos } from '../cuentas.js';
 import { sinDuena, useEquipaje } from './llevar.js';
-import { palabraDelDia } from '../palabras.js';
+import { fraseDelDia } from '../palabras.js';
 
 export function Inicio() {
   const yo = useYo();
@@ -28,7 +28,7 @@ export function Inicio() {
   const equipaje = useEquipaje();
   const libres = sinDuena(equipaje, personas).length;
   const hayLista = equipaje.some((e) => e.tipo === 'grupo');
-  const palabra = palabraDelDia(hoyISO());
+  const frase = fraseDelDia(hoyISO());
   const { debo, meDeben } = misDeudas(cuentas, personaId);
   const faltanDatos = viaje && (!viaje.fechaFin || !viaje.cambioUSD || !viaje.cambioUYU);
 
@@ -62,18 +62,19 @@ export function Inicio() {
           <p style="font-size:14px;font-weight:600">Quedan los gastos y las fotos para repasar.</p>
         </section>`}
 
-      <div class="dos-columnas mosaico">
-        <section class="tarjeta" style="background:var(--amarillo)">
-          <p class="etiqueta">Palabra del día</p>
-          <p class="palabra" lang="pt-BR">${palabra.palabra}</p>
-          <p class="sub-mosaico">${palabra.significado}</p>
-        </section>
-        <a class="tarjeta" href="#/llevar" style="background:var(--menta)">
-          <p class="etiqueta">Qué llevar</p>
-          <p class="palabra">${libres || (hayLista ? '✓' : '+')}</p>
-          <p class="sub-mosaico">${libres === 0 ? (hayLista ? 'Todo tiene dueña' : 'Armar la lista') : libres === 1 ? 'cosa sin dueña' : 'cosas sin dueña'}</p>
-        </a>
-      </div>
+      <section class="tarjeta frase-dia" style="background:var(--amarillo)">
+        <p class="etiqueta">Frase del día</p>
+        <p class="frase" lang="pt-BR">${frase.frase}</p>
+        <p class="sub-mosaico">${frase.significado}</p>
+      </section>
+
+      <a class="tarjeta fila-link" href="#/llevar" style="background:var(--menta)">
+        <div class="texto">
+          <p class="sub">Qué llevar</p>
+          <p class="titulo">${libres === 0 ? (hayLista ? 'Todo tiene dueña ✓' : 'Armar la lista') : libres === 1 ? '1 cosa sin dueña' : `${libres} cosas sin dueña`}</p>
+        </div>
+        <${Flecha} />
+      </a>
 
       ${faltanDatos && html`
         <a class="tarjeta fila-link" href="#/ajustes" style="background:var(--coral)">
@@ -111,7 +112,7 @@ export function Inicio() {
           <${Flecha} />
         </a>`}
 
-      <a class="tarjeta fila-link" href="#/mapa" style="background:var(--menta)">
+      <a class="tarjeta fila-link" href="#/mapa" style="background:var(--blanco);border:2.5px solid var(--tinta)">
         <div class="texto">
           <p class="sub">Mapa</p>
           <p class="titulo">${enMapa === 0 ? 'Guardados e itinerario' : enMapa === 1 ? '1 lugar marcado' : `${enMapa} lugares marcados`}</p>

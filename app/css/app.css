@@ -465,6 +465,8 @@ a.cerrar { color: var(--tinta); }
 .mosaico { gap: 12px; }
 .mosaico .tarjeta { min-height: 150px; justify-content: space-between; gap: 6px; color: var(--tinta); text-decoration: none; }
 .palabra { font-family: var(--titulos); font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.frase-dia { gap: 10px; color: var(--tinta); }
+.frase { font-family: var(--titulos); font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; text-wrap: balance; }
 .sub-mosaico { font-size: 14px; font-weight: 700; line-height: 1.25; }
 
 /* ───────── Pantallas con volver (Qué llevar, Fotos) ───────── */
