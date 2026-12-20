@@ -4,7 +4,7 @@ import { guardar, vaciar } from '../db.js';
 import { sesion } from '../sesion.js';
 import { sincronizar } from '../sync.js';
 import { VERSION } from '../config.js';
-import { Avatar, useSync, useViaje, useYo } from '../ui.js';
+import { Avatar, huellaPin, useAdmin, useSync, useViaje, useYo } from '../ui.js';
 
 export function Ajustes() {
   const yo = useYo();
@@ -20,6 +20,7 @@ export function Ajustes() {
         </div>
       </section>
       <${DatosViaje} />
+      <${Admin} />
       <${Sincronizacion} />
       <${Codigo} />
       <p class="nota" style="text-align:center">Versión ${VERSION}</p>
@@ -119,6 +120,61 @@ function aNumero(texto) {
   return Number.isFinite(n) && n > 0 ? n : false;
 }
 
+/** Perfil Admin de gastos: se entra con un PIN que vale para todo el viaje. */
+function Admin() {
+  const viaje = useViaje();
+  const admin = useAdmin();
+  const [pin, setPin] = useState('');
+  const [cambiando, setCambiando] = useState(false);
+  const [mensaje, setMensaje] = useState(null);
+  if (!viaje) return null;
+  const creando = !viaje.adminPin || cambiando;
+
+  async function enviar(e) {
+    e.preventDefault();
+    const limpio = pin.trim();
+    if (!/^\d{4,8}$/.test(limpio)) return setMensaje({ error: 'El PIN tiene que ser de 4 a 8 números.' });
+    const huella = await huellaPin(limpio);
+    if (creando) {
+      await guardar('Viaje', { ...viaje, adminPin: huella, deleted: false });
+      sesion.set({ admin: huella });
+      sincronizar();
+      setCambiando(false);
+      setMensaje({ ok: 'Listo. Pasale el PIN solo a quien tenga que ser Admin.' });
+    } else if (huella === viaje.adminPin) {
+      sesion.set({ admin: huella });
+      setMensaje(null);
+    } else {
+      return setMensaje({ error: 'Ese PIN no es.' });
+    }
+    setPin('');
+  }
+
+  return html`<section class="seccion">
+    <h2>Admin de gastos</h2>
+    ${admin && !cambiando ? html`
+      <p style="font-weight:600">Estás como Admin en este celular: en Gastos podés ver y cambiar todo.</p>
+      ${mensaje?.ok && html`<p class="ok" role="status">${mensaje.ok}</p>`}
+      <div class="acciones">
+        <button type="button" class="boton-borde" onClick=${() => { setCambiando(true); setMensaje(null); }}>Cambiar PIN</button>
+        <button type="button" class="boton-borde" onClick=${() => sesion.set({ admin: null })}>Salir de Admin</button>
+      </div>`
+    : html`<form class="formulario" onSubmit=${enviar}>
+      <p class="nota">${creando
+        ? (cambiando ? 'Elegí el PIN nuevo. Los otros celulares que estaban como Admin tienen que volver a entrar.' : 'Creá un PIN para el perfil Admin, que puede editar todos los gastos y deshacer pagos.')
+        : 'Cada una ve solo lo suyo. Con el PIN de Admin se puede ver y cambiar todo.'}</p>
+      <div class="fila-entrada">
+        <label for="a-pin" class="sr">PIN de Admin</label>
+        <input id="a-pin" class="entrada" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN" value=${pin}
+          onInput=${(e) => { setPin(e.currentTarget.value); setMensaje(null); }} />
+        <button class="boton chico" type="submit">${creando ? 'Guardar PIN' : 'Entrar'}</button>
+      </div>
+      ${mensaje?.error && html`<p class="error" role="alert">${mensaje.error}</p>`}
+      ${cambiando && html`<button type="button" class="boton-borde" onClick=${() => { setCambiando(false); setPin(''); setMensaje(null); }}>Cancelar</button>`}
+    </form>`}
+  </section>`;
+}
+
 function Sincronizacion() {
   const s = useSync();
   const estado = s.sincronizando ? 'Sincronizando…'
@@ -152,7 +208,7 @@ function Codigo() {
 
   async function salir() {
     await vaciar();
-    sesion.set({ codigo: null, personaId: null, cursor: null, viajeId: null });
+    sesion.set({ codigo: null, personaId: null, cursor: null, viajeId: null, admin: null });
   }
 
   return html`<section class="seccion">

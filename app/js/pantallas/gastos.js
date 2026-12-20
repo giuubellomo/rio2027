@@ -1,7 +1,8 @@
 // Gastos: cargar, repartir, lo que falta pagar (gasto por gasto) y pagos hechos (RF-30 a RF-36).
+// Cada una ve lo suyo (su parte, sus deudas, sus pagos). El perfil Admin (PIN en Ajustes) puede ver y cambiar todo.
 import { html, useState } from '../vendor/preact-htm.js';
 import { guardar, borrar, nuevoId, db } from '../db.js';
-import { Avatar, BotonAgregar, BotonBorrar, Hoja, useLive, usePedidoAgregar, usePersonas, useSesion, useViaje } from '../ui.js';
+import { Avatar, BotonAgregar, BotonBorrar, Hoja, useAdmin, useLive, usePedidoAgregar, usePersonas, useSesion, useViaje } from '../ui.js';
 import { fechaLarga, hoyISO } from '../util.js';
 import { MONEDAS, aCentavos, cambioDelViaje, centavosATexto, deudas, enPesos, enReales, plata, repartir } from '../cuentas.js';
 
@@ -30,22 +31,40 @@ export function misDeudas(cuentas, yoId) {
   };
 }
 
+/** Lo que me toca de cada gasto, sumado (centavos de reales). */
+export function miParte(gastos, yoId) {
+  return gastos.reduce((s, g) => s + (repartir(enReales(g), g.participantes || []).get(yoId) || 0), 0);
+}
+
+/** Puede editar el gasto: Admin, o quien lo cargó (los viejos, sin dato de quién los cargó, quien pagó). */
+function puedeEditar(g, yoId, admin) {
+  return admin || (g.creadoPor ? g.creadoPor === yoId : g.pagoId === yoId);
+}
+
 export function Gastos() {
   const cuentas = useCuentas();
   const personas = usePersonas();
   const viaje = useViaje();
   const { personaId } = useSesion();
+  const admin = useAdmin();
+  const [todoElGrupo, setTodoElGrupo] = useState(false);
+  const verTodo = admin && todoElGrupo;
   const [vista, setVista] = useState('gastos');
   const [editando, setEditando] = useState(null); // null · {} para nuevo · el gasto a editar
   usePedidoAgregar('gastos', () => { setVista('gastos'); setEditando({}); });
 
   const nombre = (id) => (id === personaId ? 'Vos' : cuentas.todas.find((p) => p.id === id)?.nombre || 'Alguien');
   const total = cuentas.gastos.reduce((s, g) => s + enReales(g), 0);
-  const { pendientes, debo, meDeben } = misDeudas(cuentas, personaId);
+  const mia = miParte(cuentas.gastos, personaId);
+  const { pendientes: todas, debo, meDeben } = misDeudas(cuentas, personaId);
+  const mio = (d) => d.deId === personaId || d.aId === personaId;
+  const pendientes = verTodo ? todas : todas.filter(mio);
+  const liquidaciones = verTodo ? cuentas.liquidaciones : cuentas.liquidaciones.filter(mio);
+  const gastos = verTodo ? cuentas.gastos : cuentas.gastos.filter((g) => g.pagoId === personaId || (g.participantes || []).includes(personaId));
 
   // Agrupados por día, del más nuevo al más viejo.
   const dias = [];
-  for (const g of cuentas.gastos) {
+  for (const g of gastos) {
     const ultimo = dias[dias.length - 1];
     if (ultimo?.fecha === (g.fecha || '')) ultimo.gastos.push(g);
     else dias.push({ fecha: g.fecha || '', gastos: [g] });
@@ -53,19 +72,24 @@ export function Gastos() {
 
   return html`
     <header class="titulo-pantalla con-boton">
-      <div><p class="chico">${viaje?.cambioUYU ? 'Todo pasado a pesos' : 'Cargá el cambio en Ajustes para verlo en pesos'}</p><h1>Gastos</h1></div>
+      <div><p class="chico">${verTodo ? 'Admin · todo el grupo' : viaje?.cambioUYU ? 'Todo pasado a pesos' : 'Cargá el cambio en Ajustes para verlo en pesos'}</p><h1>Gastos</h1></div>
       <${BotonAgregar} etiqueta="Agregar gasto" onClick=${() => setEditando({})} />
     </header>
     <div class="segmentos" role="group" aria-label="Vista">
       <button type="button" aria-pressed=${vista === 'gastos' ? 'true' : 'false'} onClick=${() => setVista('gastos')}>Gastos</button>
       <button type="button" aria-pressed=${vista === 'porPagar' ? 'true' : 'false'} onClick=${() => setVista('porPagar')}>Por pagar${pendientes.length ? ' · ' + pendientes.length : ''}</button>
-      <button type="button" aria-pressed=${vista === 'pagos' ? 'true' : 'false'} onClick=${() => setVista('pagos')}>Pagos${cuentas.liquidaciones.length ? ' · ' + cuentas.liquidaciones.length : ''}</button>
+      <button type="button" aria-pressed=${vista === 'pagos' ? 'true' : 'false'} onClick=${() => setVista('pagos')}>Pagos${liquidaciones.length ? ' · ' + liquidaciones.length : ''}</button>
     </div>
+    ${admin && html`
+      <div class="tira-filtros" role="group" aria-label="Qué ver">
+        <button type="button" class="filtro" aria-pressed=${verTodo ? 'false' : 'true'} onClick=${() => setTodoElGrupo(false)}>Mis gastos</button>
+        <button type="button" class="filtro" aria-pressed=${verTodo ? 'true' : 'false'} onClick=${() => setTodoElGrupo(true)}>Admin · Todo el grupo</button>
+      </div>`}
     <main class="contenido">
       <section class="tarjeta resumen-gastos" style="background:var(--amarillo)">
         <div>
-          <p class="etiqueta">Total del grupo</p>
-          <p class="monto-grande">${enPesos(total, viaje)}</p>
+          <p class="etiqueta">${verTodo ? 'Total del grupo' : 'Mi parte'}</p>
+          <p class="monto-grande">${enPesos(verTodo ? total : mia, viaje)}</p>
         </div>
         <div class="mi-saldo">
           ${!debo && !meDeben && html`<p class="etiqueta">Estás al día</p>`}
@@ -77,16 +101,17 @@ export function Gastos() {
       ${vista === 'gastos' && html`
         ${dias.map((d) => html`
           <h2 class="titulo-dia">${d.fecha ? fechaLarga(d.fecha) : 'Sin fecha'}</h2>
-          ${d.gastos.map((g) => html`<${FilaGasto} key=${g.id} g=${g} viaje=${viaje} yoId=${personaId} nombre=${nombre} alEditar=${() => setEditando(g)} />`)}`)}
-        ${cuentas.gastos.length === 0 && html`
+          ${d.gastos.map((g) => html`<${FilaGasto} key=${g.id} g=${g} viaje=${viaje} yoId=${personaId} nombre=${nombre}
+            alEditar=${puedeEditar(g, personaId, admin) ? () => setEditando(g) : null} />`)}`)}
+        ${gastos.length === 0 && html`
           <section class="tarjeta grande vacio" style="background:var(--menta)">
-            <p class="titulo-vacio">Todavía no hay gastos</p>
-            <p>Cargá lo que pagó cada una y la app calcula quién le debe a quién.</p>
+            <p class="titulo-vacio">${cuentas.gastos.length ? 'No estás en ningún gasto' : 'Todavía no hay gastos'}</p>
+            <p>Cargá lo que pagaste y la app calcula quién le debe a quién.</p>
             <button type="button" class="boton chico" onClick=${() => setEditando({})}>Cargar el primero</button>
           </section>`}`}
 
       ${vista === 'porPagar' && html`<${PorPagar} pendientes=${pendientes} cuentas=${cuentas} viaje=${viaje} yoId=${personaId} nombre=${nombre} />`}
-      ${vista === 'pagos' && html`<${Pagos} cuentas=${cuentas} viaje=${viaje} nombre=${nombre} />`}
+      ${vista === 'pagos' && html`<${Pagos} liquidaciones=${liquidaciones} cuentas=${cuentas} viaje=${viaje} nombre=${nombre} admin=${admin} />`}
     </main>
     ${editando && html`<${FormGasto} gasto=${editando} personas=${personas} yoId=${personaId} alCerrar=${() => setEditando(null)} />`}
   `;
@@ -98,7 +123,8 @@ function FilaGasto({ g, viaje, yoId, nombre, alEditar }) {
   const miParte = repartir(reales, participantes).get(yoId);
   const entre = participantes.length === 1 ? 'solo ' + nombre(participantes[0]).replace(/^Vos$/, 'vos') : `entre ${participantes.length}`;
 
-  return html`<button type="button" class="fila-gasto" onClick=${alEditar} aria-label=${'Editar ' + g.descripcion}>
+  const Caja = alEditar ? 'button' : 'div';
+  return html`<${Caja} type=${alEditar ? 'button' : undefined} class="fila-gasto" onClick=${alEditar || undefined} aria-label=${alEditar ? 'Editar ' + g.descripcion : undefined}>
     <div class="texto">
       <p class="titulo">${g.descripcion}</p>
       <p class="sub">${g.pagoId === yoId ? 'Pagaste' : 'Pagó ' + nombre(g.pagoId)} · ${entre}</p>
@@ -108,7 +134,7 @@ function FilaGasto({ g, viaje, yoId, nombre, alEditar }) {
       ${g.moneda !== 'UYU' && viaje?.cambioUYU && html`<p class="sub">≈ ${enPesos(reales, viaje)}</p>`}
       ${miParte != null && html`<p class="sub">Tu parte ${enPesos(miParte, viaje)}</p>`}
     </div>
-  </button>`;
+  <//>`;
 }
 
 // ───────── Por pagar (RF-34 y RF-35) y Pagos ─────────
@@ -117,7 +143,7 @@ function PorPagar({ pendientes, cuentas, viaje, yoId, nombre }) {
   if (!pendientes.length) {
     return html`<section class="tarjeta grande vacio" style="background:var(--menta)">
       <p class="titulo-vacio">Están a mano 🎉</p>
-      <p>${cuentas.gastos.length ? 'No queda nada por pagar.' : 'Cuando carguen gastos, acá aparece quién le debe a quién.'}</p>
+      <p>${cuentas.gastos.length ? 'No tenés nada pendiente.' : 'Cuando carguen gastos, acá aparece quién le debe a quién.'}</p>
     </section>`;
   }
   const grupos = [
@@ -127,7 +153,7 @@ function PorPagar({ pendientes, cuentas, viaje, yoId, nombre }) {
   ].filter((g) => g.lista.length);
 
   return html`
-    <p class="explica">Cada gasto por separado. Cuando alguien pague, tocá «Ya pagó» y pasa a Pagos.</p>
+    <p class="explica">Cada gasto por separado. Cuando se pague, tocá «Ya pagué» o «Ya me pagó» y pasa a Pagos.</p>
     ${grupos.map((g) => html`
       <h2 class="titulo-dia">${g.titulo}</h2>
       ${g.lista.map((d) => html`<${FilaDeuda} key=${d.id} d=${d} viaje=${viaje} yoId=${yoId} nombre=${nombre} />`)}`)}
@@ -152,7 +178,7 @@ function FilaDeuda({ d, viaje, yoId, nombre }) {
     </div>
     <div class="montos">
       <p class="monto">${enPesos(d.falta, viaje)}</p>
-      <button type="button" class="boton chico" onClick=${marcarPagada}>${d.deId === yoId ? 'Ya pagué' : 'Ya pagó'}</button>
+      <button type="button" class="boton chico" onClick=${marcarPagada}>${d.deId === yoId ? 'Ya pagué' : d.aId === yoId ? 'Ya me pagó' : 'Ya pagó'}</button>
     </div>
   </div>`;
 }
@@ -161,8 +187,8 @@ function fechaCorta(iso) {
   return fechaLarga(iso).replace(/^\S+ /, '');
 }
 
-function Pagos({ cuentas, viaje, nombre }) {
-  if (!cuentas.liquidaciones.length) {
+function Pagos({ liquidaciones, cuentas, viaje, nombre, admin }) {
+  if (!liquidaciones.length) {
     return html`<section class="tarjeta grande vacio" style="background:var(--lila)">
       <p class="titulo-vacio">Todavía no hay pagos</p>
       <p>Cuando alguien pague, marcalo en «Por pagar» y queda anotado acá.</p>
@@ -171,19 +197,19 @@ function Pagos({ cuentas, viaje, nombre }) {
   const gasto = (l) => cuentas.gastos.find((g) => l.id.startsWith(g.id + ':'));
   return html`<section class="seccion">
     <h2>Pagos hechos</h2>
-    <p class="nota">Si marcaste uno por error, deshacelo y vuelve a «Por pagar».</p>
-    ${cuentas.liquidaciones.map((l) => html`<${FilaPago} key=${l.id} l=${l} gasto=${gasto(l)} viaje=${viaje} nombre=${nombre} />`)}
+    <p class="nota">${admin ? 'Si se marcó uno por error, deshacelo y vuelve a «Por pagar».' : 'Si se marcó uno por error, pedile a Admin que lo deshaga.'}</p>
+    ${liquidaciones.map((l) => html`<${FilaPago} key=${l.id} l=${l} gasto=${gasto(l)} viaje=${viaje} nombre=${nombre} admin=${admin} />`)}
   </section>`;
 }
 
-function FilaPago({ l, gasto, viaje, nombre }) {
+function FilaPago({ l, gasto, viaje, nombre, admin }) {
   const [confirmando, setConfirmando] = useState(false);
   return html`<div class="fila-pago">
     <div class="texto">
       <p><strong>${nombre(l.deId)}</strong> → <strong>${nombre(l.aId)}</strong> · ${enPesos(l.monto, viaje)}</p>
       <p class="nota">${[gasto?.descripcion, l.fecha && 'pagado el ' + fechaCorta(l.fecha)].filter(Boolean).join(' · ')}</p>
     </div>
-    ${confirmando
+    ${!admin ? null : confirmando
       ? html`<div class="acciones">
           <button type="button" class="boton-borde peligro" onClick=${() => borrar('Liquidaciones', l)}>Sí, deshacer</button>
           <button type="button" class="boton-borde" onClick=${() => setConfirmando(false)}>No</button>
@@ -247,6 +273,7 @@ function FormGasto({ gasto, personas, yoId, alCerrar }) {
       descripcion,
       pagoId: form.pagoId,
       participantes: form.participantes,
+      creadoPor: gasto.creadoPor || (gasto.id ? '' : yoId),
       deleted: false,
     });
     alCerrar();

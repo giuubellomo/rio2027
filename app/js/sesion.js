@@ -1,6 +1,6 @@
 // Lo que queda guardado en este celular: código, quién soy y hasta dónde sincronicé.
 
-const CLAVES = { codigo: 'rio.codigo', personaId: 'rio.personaId', cursor: 'rio.cursor', viajeId: 'rio.viajeId' };
+const CLAVES = { codigo: 'rio.codigo', personaId: 'rio.personaId', cursor: 'rio.cursor', viajeId: 'rio.viajeId', admin: 'rio.admin' };
 const memoria = {}; // por si el navegador no deja usar localStorage
 const eventos = new EventTarget();
 
@@ -27,6 +27,8 @@ export const sesion = {
   get personaId() { return leer(CLAVES.personaId); },
   get cursor() { return Number(leer(CLAVES.cursor)) || 0; },
   get viajeId() { return leer(CLAVES.viajeId); },
+  /** Huella del PIN de Admin con el que se entró en este celular (vale mientras el PIN no cambie). */
+  get admin() { return leer(CLAVES.admin); },
 
   /** Cambia uno o más valores: sesion.set({ personaId: 'x' }). null borra. */
   set(cambios) {

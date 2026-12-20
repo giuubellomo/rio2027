@@ -13,14 +13,14 @@
 // Columnas de cada pestaña y su tipo: s = texto, n = número, b = sí/no, j = lista.
 // Todas llevan además id (primera columna), updatedAt y deleted (al final).
 const TABLAS = {
-  Viaje:         { nombre: 's', fechaInicio: 's', fechaFin: 's', monedaBase: 's', cambioUSD: 'n', cambioUYU: 'n', linkAlbum: 's' },
+  Viaje:         { nombre: 's', fechaInicio: 's', fechaFin: 's', monedaBase: 's', cambioUSD: 'n', cambioUYU: 'n', linkAlbum: 's', adminPin: 's' },
   Personas:      { nombre: 's', color: 's' },
   Itinerario:    { fecha: 's', hora: 's', titulo: 's', lugar: 's', mapsUrl: 's', categoria: 's', participantes: 'j', ideaId: 's', duracion: 'n', lat: 'n', lng: 'n' },
   Reservas:      { tipo: 's', titulo: 's', fecha: 's', hora: 's', detalle: 's', codigo: 's', direccion: 's', fechaFin: 's', duracion: 'n' },
   Ideas:         { titulo: 's', categoriaId: 's', nota: 's', url: 's', fuente: 's', estado: 's', personaId: 's', duracion: 'n', lugar: 's', mapsUrl: 's', lat: 'n', lng: 'n' },
   Votos:         { ideaId: 's', personaId: 's', valor: 'n' },
   Categorias:    { nombre: 's' },
-  Gastos:        { fecha: 's', monto: 'n', moneda: 's', cambio: 'n', descripcion: 's', pagoId: 's', participantes: 'j' },
+  Gastos:        { fecha: 's', monto: 'n', moneda: 's', cambio: 'n', descripcion: 's', pagoId: 's', participantes: 'j', creadoPor: 's' },
   Liquidaciones: { fecha: 's', deId: 's', aId: 's', monto: 'n' },
   Equipaje:      { tipo: 's', nombre: 's', personaId: 's', listo: 'b' },
 };

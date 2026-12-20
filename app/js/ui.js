@@ -20,7 +20,7 @@ export function useLive(consulta, deps = [], inicialValor) {
 }
 
 export function useSesion() {
-  const leer = () => ({ codigo: sesion.codigo, personaId: sesion.personaId });
+  const leer = () => ({ codigo: sesion.codigo, personaId: sesion.personaId, admin: sesion.admin });
   const [s, setS] = useState(leer);
   useEffect(() => sesion.escuchar(() => setS(leer())), []);
   return s;
@@ -35,6 +35,20 @@ export function useSync() {
 
 export function useViaje() {
   return useLive(() => db.Viaje.get('viaje'), []);
+}
+
+/** Perfil Admin de gastos: este celular entró con el PIN que está hoy en el viaje. */
+export function useAdmin() {
+  const viaje = useViaje();
+  const { admin } = useSesion();
+  return !!(admin && viaje?.adminPin && admin === viaje.adminPin);
+}
+
+/** El PIN no se guarda tal cual: se guarda su huella (SHA-256). */
+export async function huellaPin(pin) {
+  const datos = new TextEncoder().encode('brasil2027-admin:' + pin);
+  const hash = await crypto.subtle.digest('SHA-256', datos);
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 export function usePersonas() {
