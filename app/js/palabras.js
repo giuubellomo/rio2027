@@ -6,7 +6,7 @@ const FRASES = [
   ['Minha amiga disse que quer dormir com você', 'Mi amiga dice que quiere dormir con vos'],
   ['Um beijo da minha amiga por uma caipirinha', 'Un beso de mi amiga por una caipirinha'],
   ['Você quer tomar um café ou uma caipirinha?', '¿Querés tomar un café o una caipirinha?'],
-  ['Eu te apresento a minha amiga te troco ela por uma caipirinha', 'Te presento a mi amiga: te la cambio por una caipirinha'],
+  ['Eu te apresento a minha amiga e te troco ela por uma caipirinha', 'Te presento a mi amiga: te la cambio por una caipirinha'],
   ['Minha amiga disse que você é lindo, eu só estou traduzindo.', 'Mi amiga dice que sos lindo, yo solo traduzco.'],
   ['Minha amiga quer saber se você beija tão bem quanto fala', 'Mi amiga quiere saber si besás tan bien como hablás'],
   ['Você acredita em amor à primeira vista ou preciso passar de novo?', '¿Creés en el amor a primera vista o tengo que pasar de nuevo?'],
