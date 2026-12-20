@@ -119,6 +119,7 @@ export function Ideas({ sub }) {
   const { personaId } = useSesion();
   const [vista, setVista] = useState('votar');
   const [filtro, setFiltro] = useState('todas');
+  const [busqueda, setBusqueda] = useState('');
   const [form, setForm] = useState(null); // null · { idea } · { compartido }
   usePedidoAgregar('ideas', () => setForm({}));
   const [creando, setCreando] = useState(false);
@@ -134,7 +135,13 @@ export function Ideas({ sub }) {
     return html`<${DetalleIdea} idea=${idea} categorias=${categorias} personas=${personas} yoId=${personaId} />`;
   }
 
-  const enVista = ideas.filter((i) => (vista === 'guardados') === (i.estado === 'guardada'));
+  // Buscador de Guardados: busca en el título, la nota, el lugar y la categoría, sin importar tildes ni mayúsculas.
+  const palabras = vista === 'guardados' ? normalizar(busqueda).split(/\s+/).filter(Boolean) : [];
+  const coincide = (i) => {
+    const texto = normalizar([i.titulo, i.nota, i.lugar, categorias.find((c) => c.id === i.categoriaId)?.nombre].filter(Boolean).join(' '));
+    return palabras.every((p) => texto.includes(p));
+  };
+  const enVista = ideas.filter((i) => (vista === 'guardados') === (i.estado === 'guardada') && coincide(i));
   const filtros = [
     { id: 'todas', nombre: 'Todas', cumple: () => true },
     ...Object.entries(FUENTES).map(([id, nombre], k) => ({ id: 'f:' + id, nombre, video: true, sep: k === 0, cumple: (i) => i.fuente === id })),
@@ -162,6 +169,15 @@ export function Ideas({ sub }) {
       <button type="button" aria-pressed=${vista === 'votar' ? 'true' : 'false'} onClick=${() => setVista('votar')}>Para votar</button>
       <button type="button" aria-pressed=${vista === 'guardados' ? 'true' : 'false'} onClick=${() => setVista('guardados')}>Guardados · ${nGuardados}</button>
     </div>
+    ${vista === 'guardados' && html`
+      <div class="buscador">
+        <label for="buscar-guardados" class="sr">Buscar en Guardados</label>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+        <input id="buscar-guardados" class="entrada" type="search" maxlength="80" placeholder="Buscar en Guardados" value=${busqueda} onInput=${(e) => setBusqueda(e.currentTarget.value)} />
+        ${busqueda && html`<button type="button" class="cerrar" aria-label="Borrar búsqueda" onClick=${() => setBusqueda('')}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>`}
+      </div>`}
     <div class="tira-filtros" role="group" aria-label="Filtrar">
       ${filtros.map((f) => html`
         ${f.sep && html`<span class="separador" aria-hidden="true"></span>`}
@@ -176,8 +192,8 @@ export function Ideas({ sub }) {
       ${visibles.map((i) => html`<${TarjetaIdea} key=${i.id} idea=${i} categorias=${categorias} personas=${personas} yoId=${personaId} />`)}
       ${visibles.length === 0 && html`
         <section class="tarjeta grande vacio" style="background:var(--amarillo)">
-          <p class="titulo-vacio">Nada por acá todavía</p>
-          <p>${vista === 'guardados' ? 'Guardá un reel o un TikTok para tenerlo a mano.' : 'Proponé algo para hacer o pegá el link de un reel.'}</p>
+          <p class="titulo-vacio">${palabras.length ? 'No encontramos nada' : 'Nada por acá todavía'}</p>
+          <p>${palabras.length ? `Nada en Guardados con «${busqueda.trim()}».` : vista === 'guardados' ? 'Guardá un reel o un TikTok para tenerlo a mano.' : 'Proponé algo para hacer o pegá el link de un reel.'}</p>
         </section>`}
     </main>
     ${form && html`<${FormIdea} ...${form} categorias=${categorias} yoId=${personaId} alCerrar=${() => setForm(null)} />`}

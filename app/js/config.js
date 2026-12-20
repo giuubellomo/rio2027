@@ -5,7 +5,7 @@ const enLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 
 // En la compu se usa el servidor de prueba (dev/servidor.js).
 export const API_URL = enLocal ? '/api' : URL_APPS_SCRIPT;
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 
 // Clave de Google Maps (proyecto «Brasil 2027» en Google Cloud). Está limitada a la página de la app
 // y a localhost:8080, y solo sirve para mapas: por eso puede estar a la vista.

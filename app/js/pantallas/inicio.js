@@ -5,6 +5,7 @@ import { ahora, fechaLarga, horario, hoyISO, momentoDelViaje } from '../util.js'
 import { CATEGORIAS, quienesVan, useEventos } from './itinerario.js';
 import { faltanDatos as faltanEnReserva, proximaReserva, useReservas } from './reservas.js';
 import { sinMiVoto, useIdeas } from './ideas.js';
+import { tieneUbicacion } from '../lugares.js';
 import { misDeudas, useCuentas } from './gastos.js';
 import { enPesos } from '../cuentas.js';
 import { sinDuena, useEquipaje } from './llevar.js';
@@ -19,7 +20,10 @@ export function Inicio() {
   const incompletas = reservas.filter((r) => faltanEnReserva(r).length).length;
   const proxima = proximaReserva(reservas);
   const { personaId } = useSesion();
-  const porVotar = sinMiVoto(useIdeas(), personaId).length;
+  const ideas = useIdeas();
+  const porVotar = sinMiVoto(ideas, personaId).length;
+  const eventos = useEventos();
+  const enMapa = ideas.filter((i) => i.estado === 'guardada' && tieneUbicacion(i)).length + eventos.filter(tieneUbicacion).length;
   const cuentas = useCuentas();
   const equipaje = useEquipaje();
   const libres = sinDuena(equipaje, personas).length;
@@ -106,6 +110,14 @@ export function Inicio() {
           </div>
           <${Flecha} />
         </a>`}
+
+      <a class="tarjeta fila-link" href="#/mapa" style="background:var(--menta)">
+        <div class="texto">
+          <p class="sub">Mapa</p>
+          <p class="titulo">${enMapa === 0 ? 'Guardados e itinerario' : enMapa === 1 ? '1 lugar marcado' : `${enMapa} lugares marcados`}</p>
+        </div>
+        <${Flecha} />
+      </a>
 
       <a class="tarjeta fila-link" href="#/reservas" style="background:var(--celeste)">
         <div class="texto">
