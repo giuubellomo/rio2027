@@ -1,8 +1,11 @@
 // Itinerario: días del viaje y sus actividades (RF-12 a RF-16).
+// Cada día es una línea de tiempo con las actividades y las reservas (vuelos, traslados, check-in y check-out),
+// los huecos libres y arriba lo que no tiene hora como pendientes para tildar.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { guardar, borrar, nuevoId, db } from '../db.js';
 import { Avatar, BotonAgregar, BotonBorrar, CampoDuracion, Flecha, Hoja, TituloPestanas, useLive, usePedidoAgregar, usePersonas, useViaje } from '../ui.js';
-import { diasDelViaje, fechaLarga, horario, hoyISO, partesDia, porFechaHora } from '../util.js';
+import { diasDelViaje, fechaLarga, horaMas, hoyISO, normalizar, partesDia, porFechaHora, textoDuracion } from '../util.js';
+import { useReservas } from './reservas.js';
 import { CampoUbicacion, linkDelCelu, tieneUbicacion } from '../lugares.js';
 
 export const CATEGORIAS = {
@@ -29,6 +32,7 @@ export function quienesVan(evento, personas) {
 export function Itinerario({ sub }) {
   const viaje = useViaje();
   const eventos = useEventos();
+  const reservas = useReservas();
   const personas = usePersonas();
   const dias = diasDelViaje(viaje);
   const hoy = hoyISO();
@@ -37,6 +41,10 @@ export function Itinerario({ sub }) {
   // Se puede abrir en un día puntual: #/itinerario/2027-01-19
   const dia = [elegido, sub, hoy].find((d) => dias.includes(d)) || dias[0];
   const delDia = eventos.filter((e) => e.fecha === dia);
+  const linea = lineaDelDia(dia, delDia.filter((e) => e.hora), reservas);
+  const pendientes = delDia.filter((e) => !e.hora);
+  const noche = dondeDormimos(reservas, dia);
+  const cuantos = (d) => eventos.filter((e) => e.fecha === d).length + lineaDelDia(d, [], reservas).length;
   // Actividades que quedaron fuera de las fechas del viaje (si se cambiaron en Ajustes).
   const fuera = dias.length ? eventos.filter((e) => !dias.includes(e.fecha)) : [];
   usePedidoAgregar('itinerario', () => setEditando({ fecha: dia }));
@@ -67,6 +75,7 @@ export function Itinerario({ sub }) {
         const { dia: semana, num } = partesDia(d);
         return html`<button type="button" aria-pressed=${d === dia ? 'true' : 'false'} aria-label=${fechaLarga(d)} onClick=${() => setElegido(d)}>
           <span class="semana">${semana}</span><span class="num">${num}</span>
+          <span class="puntos" aria-hidden="true">${Array.from({ length: Math.min(4, cuantos(d)) }, () => html`<i></i>`)}</span>
           ${d === hoy && html`<span class="hoy" aria-hidden="true"></span>`}
         </button>`;
       })}
@@ -75,9 +84,27 @@ export function Itinerario({ sub }) {
       <p class="titulo-dia">${fechaLarga(dia)}${apodoDia(dias, dia)}</p>
       ${delDia.length > 0 && html`<a class="boton-borde" href=${'#/mapa/' + dia}>Ver en el mapa</a>`}
     </div>
+    ${noche && html`<a class="contexto-dia" href="#/reservas">
+      <span class="ciudad">${ciudad(noche)}</span>
+      <span><span class="suave">Dormimos en</span> ${noche.titulo}</span>
+    </a>`}
     <main class="contenido">
-      ${delDia.map((e) => html`<${TarjetaEvento} key=${e.id} e=${e} personas=${personas} alEditar=${() => setEditando(e)} />`)}
-      ${viaje && delDia.length === 0 && html`
+      ${pendientes.length > 0 && html`<section class="pendientes" aria-label="Pendientes del día, sin hora">
+        <p class="rotulo-pendientes">Pendientes del día · sin hora</p>
+        ${pendientes.map((e) => html`<${Pendiente} key=${e.id} e=${e} personas=${personas} alEditar=${() => setEditando(e)} />`)}
+      </section>`}
+      ${linea.length > 0 && html`<ol class="linea">
+        ${conHuecos(linea).map((it) => html`<li class=${'item-linea' + (it.hueco ? ' hueco' : '')} key=${it.clave}>
+          <span class="hora-linea">${it.hora || '—'}${it.fin && html`<small>– ${it.fin}</small>`}</span>
+          <span class="punto-linea" aria-hidden="true"></span>
+          ${it.hueco
+            ? html`<a class="tarjeta-hueco" href="#/ideas"><span><b>${textoDuracion(it.libres)} libres</b></span><span class="boton-borde">Ver ideas</span></a>`
+            : it.reserva
+              ? html`<${TarjetaReservaDia} it=${it} />`
+              : html`<${TarjetaEvento} e=${it.evento} personas=${personas} alEditar=${() => setEditando(it.evento)} />`}
+        </li>`)}
+      </ol>`}
+      ${viaje && delDia.length === 0 && linea.length === 0 && html`
         <section class="tarjeta grande vacio" style="background:var(--amarillo)">
           <p class="titulo-vacio">Día libre</p>
           <p>Agendá una de las ideas más votadas o agregá algo con el +.</p>
@@ -100,26 +127,103 @@ function apodoDia(dias, dia) {
   return '';
 }
 
+// ───────── Línea de tiempo ─────────
+
+const minutos = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+/** Actividades con hora + reservas del día, ordenadas por hora. */
+function lineaDelDia(dia, eventos, reservas) {
+  const items = eventos.map((e) => ({ clave: e.id, hora: e.hora, duracion: e.duracion, fin: e.duracion ? horaMas(e.hora, e.duracion) : '', evento: e }));
+  for (const r of reservas) {
+    if (r.tipo === 'alojamiento') {
+      if (r.fecha === dia) items.push({ clave: r.id + ':in', hora: r.hora || '', reserva: r, que: 'Check-in' });
+      if (r.fechaFin === dia) items.push({ clave: r.id + ':out', hora: '', reserva: r, que: 'Check-out' });
+    } else if (r.fecha === dia) {
+      items.push({ clave: r.id, hora: r.hora || '', duracion: r.duracion, reserva: r, que: r.tipo === 'traslado' ? 'Traslado' : 'Vuelo' });
+    }
+  }
+  // Sin hora: los check-out van al principio del día y lo demás al final.
+  const orden = (it) => (it.hora ? minutos(it.hora) : it.que === 'Check-out' ? -1 : 1440);
+  return items.sort((x, y) => orden(x) - orden(y));
+}
+
+/** Mete los huecos de 2 horas o más entre una cosa y la siguiente. Sin duración, se cuenta una hora. */
+function conHuecos(linea) {
+  const salida = [];
+  let finAnterior = null;
+  for (const it of linea) {
+    if (it.hora && finAnterior != null) {
+      const libres = minutos(it.hora) - finAnterior;
+      if (libres >= 120) {
+        const h = Math.floor(finAnterior / 60);
+        const m = finAnterior % 60;
+        salida.push({ clave: 'hueco-' + it.clave, hueco: true, libres, hora: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` });
+      }
+    }
+    salida.push(it);
+    if (it.hora) finAnterior = Math.max(finAnterior ?? 0, minutos(it.hora) + (it.duracion || 60));
+  }
+  return salida;
+}
+
+/** El alojamiento de esa noche: ya hicieron el check-in y todavía no el check-out. */
+function dondeDormimos(reservas, dia) {
+  return reservas.filter((r) => r.tipo === 'alojamiento' && r.fecha && r.fecha <= dia && (!r.fechaFin || dia < r.fechaFin)).pop();
+}
+
+/** El viaje es entre Río y Búzios: si el alojamiento dice Búzios, es Búzios. */
+function ciudad(r) {
+  return /buzios/.test(normalizar([r.titulo, r.direccion, r.detalle].join(' '))) ? 'Búzios' : 'Río';
+}
+
+const ICONOS = { Vuelo: '✈', Traslado: '🚐', 'Check-in': '🛏', 'Check-out': '🧳' };
+
+function TarjetaReservaDia({ it }) {
+  const r = it.reserva;
+  const sub = it.que === 'Vuelo' && r.duracion ? 'Llega ' + horaMas(r.hora, r.duracion)
+    : it.que === 'Traslado' && r.duracion ? textoDuracion(r.duracion) + ' aprox.'
+    : it.que === 'Check-in' || it.que === 'Check-out' ? r.direccion : r.detalle;
+  return html`<a class="tarjeta-dia es-reserva" href="#/reservas">
+    <div class="cuerpo">
+      <div class="chips">
+        <span class="chip oscuro"><span aria-hidden="true">${ICONOS[it.que]} </span>${it.que}</span>
+        ${r.codigo && it.que !== 'Check-out' && html`<span class="codigo-chico">${r.codigo}</span>`}
+      </div>
+      <p class="titulo-dia-item">${r.titulo}</p>
+      ${sub && html`<p class="sub-dia-item">${sub}</p>`}
+    </div>
+  </a>`;
+}
+
 function TarjetaEvento({ e, personas, alEditar }) {
   const maps = linkDelCelu(e);
   const color = CATEGORIAS[e.categoria] || CATEGORIAS.Otro;
   const quien = quienesVan(e, personas);
-  return html`<article class=${'tarjeta evento' + (color === CATEGORIAS.Otro ? ' borde' : '')} style=${'background:' + color}>
+  return html`<article class=${'tarjeta-dia' + (color === CATEGORIAS.Otro ? ' borde' : '')} style=${'background:' + color}>
     <button type="button" class="tocar-editar" aria-label=${'Editar ' + e.titulo} onClick=${alEditar}></button>
-    <div class="chips">
-      <span class="chip oscuro hora">${e.hora ? horario(e.hora, e.duracion) : 'Sin hora'}</span>
-      ${!e.hora && e.duracion && html`<span class="chip suave">${horario('', e.duracion)}</span>`}
-      ${e.categoria && html`<span class="chip suave">${e.categoria}</span>`}
-      ${e.ideaId && html`<span class="chip suave">Votada en Ideas</span>`}
+    <div class="cuerpo">
+      ${(e.categoria || e.ideaId) && html`<div class="chips">
+        ${e.categoria && html`<span class="chip suave">${e.categoria}</span>`}
+        ${e.ideaId && html`<span class="chip suave">Votada en Ideas</span>`}
+      </div>`}
+      <h2 class="titulo-dia-item">${e.titulo}</h2>
+      <p class="sub-dia-item">${[e.lugar, quien].filter(Boolean).join(' · ')}</p>
     </div>
-    <div class="fila-evento">
-      <div style="flex:1;min-width:0">
-        <h2 class="titulo-tarjeta">${e.titulo}</h2>
-        <p class="sub-tarjeta">${[e.lugar, quien].filter(Boolean).join(' · ')}</p>
-      </div>
-      ${maps && html`<a class="flecha-link" href=${maps} target="_blank" rel="noopener" aria-label=${'Abrir ' + (e.lugar || e.titulo) + ' en Maps'}><${Flecha} /></a>`}
-    </div>
+    ${maps && html`<a class="flecha-link" href=${maps} target="_blank" rel="noopener" aria-label=${'Abrir ' + (e.lugar || e.titulo) + ' en Maps'}><${Flecha} /></a>`}
   </article>`;
+}
+
+/** Actividad sin hora: se tilda cuando ya está hecha. */
+function Pendiente({ e, personas, alEditar }) {
+  const tildar = () => guardar('Itinerario', { ...e, hecho: !e.hecho });
+  return html`<div class=${'pendiente' + (e.hecho ? ' hecho' : '')}>
+    <button type="button" class="casilla" role="checkbox" aria-checked=${e.hecho ? 'true' : 'false'} aria-label=${e.titulo} onClick=${tildar}>
+      ${e.hecho && html`<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>`}
+    </button>
+    <button type="button" class="texto-pendiente" onClick=${alEditar}>
+      ${e.titulo}<span class="quien"> · ${[e.duracion && textoDuracion(e.duracion), quienesVan(e, personas)].filter(Boolean).join(' · ')}</span>
+    </button>
+  </div>`;
 }
 
 function FormEvento({ evento, dias, personas, alCerrar }) {
@@ -171,6 +275,7 @@ function FormEvento({ evento, dias, personas, alCerrar }) {
       participantes,
       duracion: form.duracion,
       ideaId: evento.ideaId || '',
+      hecho: !!evento.hecho,
       deleted: false,
     });
     alCerrar();
